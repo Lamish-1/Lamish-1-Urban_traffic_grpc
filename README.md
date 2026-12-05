@@ -29,9 +29,4 @@ If `model.joblib` fails to load (different scikit-learn version) the app retrain
 - Models: Linear Regression (baseline), Random Forest, Gradient Boosting (served).
 - Limits: one road in Minnesota, not Rwanda; two test years; no incident or lag data.
 
-## Put it online for free (Render)
-1. Create a free GitHub account and a new repository; upload everything in this folder (drag and drop works).
-2. Create a free account at render.com and connect GitHub.
-3. New > Blueprint, choose the repository (it reads `render.yaml`), then Apply. Or New > Web Service with Build `pip install -r requirements.txt`, Start `gunicorn app:app --workers 1 --timeout 120`, instance type Free.
-4. After the build, Render gives a link like https://urban-traffic-group-c.onrender.com. Share it with your team and lecturer.
-Note: a free service sleeps after 15 minutes without visitors and takes about a minute to wake, so open the link a few minutes before presenting. Every `git push` redeploys automatically.
+
