@@ -1,0 +1,257 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Dashboard - Urban Traffic Congestion System - Group C</title>
+<script src="/static/plotly.min.js"></script>
+<style>
+:root{
+  --bg:#eef1f5; --card:#ffffff; --fg:#0f1b2a; --mut:#566579; --line:#dbe1ea;
+  --acc:#0b6bcb; --live:#1fb86a; --low:#2e9e5b; --med:#e0a100; --hi:#d64545;
+  --lane:#ffc83d; --asphalt:#0f1b2a;
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:15px/1.55 "Avenir Next","Segoe UI",system-ui,-apple-system,sans-serif}
+a{color:inherit}
+:focus-visible{outline:3px solid var(--acc);outline-offset:2px;border-radius:6px}
+.wrap{width:min(1240px,94%);margin:0 auto}
+
+/* top bar */
+.bar{background:var(--card);border-bottom:1px solid var(--line);position:sticky;top:0;z-index:20}
+.bar .wrap{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:12px 0}
+.brand{display:flex;align-items:center;gap:10px;font-weight:700;text-decoration:none}
+.brand i{width:26px;height:26px;border-radius:7px;background:var(--lane);display:grid;place-items:center}
+.brand i:after{content:"";width:3px;height:14px;background:var(--asphalt);border-radius:2px}
+.right{display:flex;align-items:center;gap:14px;flex-wrap:wrap;justify-content:flex-end}
+.back{font-size:14px;color:var(--mut);text-decoration:none;font-weight:600}
+.back:hover{color:var(--fg)}
+.st{display:inline-flex;align-items:center;gap:8px;padding:4px 12px;border-radius:99px;font-size:13px;font-weight:600;background:var(--bg);color:var(--mut);border:1px solid var(--line)}
+.st:before{content:"";width:9px;height:9px;border-radius:50%;background:#9aa8b9}
+.st.on{color:#0c6b3b;background:#e6f7ee;border-color:#b9e6cd}
+.st.on:before{background:var(--live)}
+.st.off{color:#9b2c2c;background:#fdeeee;border-color:#f3c4c4}
+.st.off:before{background:var(--hi)}
+
+/* title */
+.title{padding:26px 0 6px}
+h1{margin:0;font-size:clamp(24px,3vw,32px);letter-spacing:-.5px;line-height:1.15}
+.sub{color:var(--mut);font-size:14px;margin:4px 0 0}
+.sub.in{margin:0 0 10px}
+h2.grp{font-size:13px;font-weight:700;color:var(--mut);margin:26px 0 10px;letter-spacing:.2px}
+
+/* layout */
+.grid{display:grid;gap:16px;grid-template-columns:repeat(12,1fr)}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:18px;min-width:0;box-shadow:0 1px 2px rgba(15,27,42,.04)}
+.c12{grid-column:span 12}.c8{grid-column:span 8}.c6{grid-column:span 6}.c4{grid-column:span 4}
+@media (max-width:980px){.c8,.c6,.c4{grid-column:span 12}}
+h2{font-size:16px;margin:0 0 4px;display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.tag{font-size:11px;font-weight:700;padding:2px 8px;border-radius:99px;background:#e6f7ee;color:#0c6b3b}
+.tag.s{background:var(--bg);color:var(--mut)}
+
+/* controls */
+label{display:flex;flex-direction:column;font-size:12px;font-weight:600;color:var(--mut);gap:4px}
+input,select{background:#fff;color:var(--fg);border:1px solid var(--line);border-radius:8px;padding:8px 10px;font:inherit;font-size:14px;width:100%}
+input[type=range]{padding:0;height:36px;accent-color:var(--acc)}
+.ctl{display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(130px,1fr))}
+#hv{color:var(--fg)}
+
+/* prediction */
+.big{font-size:44px;font-weight:800;letter-spacing:-1px;line-height:1.1}
+.unit{color:var(--mut);font-size:15px}
+.lv{display:inline-block;padding:4px 14px;border-radius:99px;color:#fff;font-weight:700;background:#9aa8b9}
+.pl{width:100%;height:290px}
+table{border-collapse:collapse;width:100%;font-size:14px}
+td,th{padding:7px 8px;border-bottom:1px solid var(--line);text-align:left}
+th{color:var(--mut);font-size:12px;font-weight:700}
+.sc{overflow-x:auto}
+.note{font-size:12px;color:var(--mut);margin-top:6px}
+ul{margin:8px 0 0;padding-left:20px}
+li{margin:0 0 6px}
+.link{display:inline-block;margin-top:8px;font-weight:700;color:var(--acc);text-decoration:none}
+.link:hover{text-decoration:underline}
+footer{padding:26px 0 40px;color:var(--mut);font-size:13px}
+</style>
+</head>
+<body>
+
+<div class="bar">
+  <div class="wrap">
+    <a class="brand" href="index.html"><i aria-hidden="true"></i>Group C Traffic Lab</a>
+    <div class="right">
+      <a class="back" href="index.html">Back to overview</a>
+      <span id="st" class="st" role="status">Connecting...</span>
+    </div>
+  </div>
+</div>
+
+<main class="wrap">
+  <div class="title">
+    <h1>Traffic congestion dashboard</h1>
+    <p class="sub">Interstate 94, Minneapolis-Saint Paul. Data: UCI Metro Interstate Traffic Volume. <span id="mi"></span></p>
+  </div>
+
+  <h2 class="grp">Try a scenario</h2>
+  <div class="grid">
+    <div class="card c12">
+      <h2>Scenario <span class="tag">Live</span></h2>
+      <p class="sub in">Change anything. The dashboard sends it to the model and updates every live card.</p>
+      <div class="ctl">
+        <label>Date<input id="dt" type="date"></label>
+        <label>Hour: <b id="hv"></b><input id="hr" type="range" min="0" max="23" value="8"></label>
+        <label>Weather<select id="wx"></select></label>
+        <label>Temperature (C)<input id="tc" type="number" value="10" min="-40" max="45"></label>
+        <label>Cloud cover (%)<input id="cl" type="number" value="40" min="0" max="100"></label>
+        <label>Rain (mm/h)<input id="rn" type="number" value="0" min="0" max="60" step=".5"></label>
+        <label>Snow (mm/h)<input id="sn" type="number" value="0" min="0" max="5" step=".1"></label>
+      </div>
+    </div>
+
+    <div class="card c4">
+      <h2>Prediction <span class="tag">Live</span></h2>
+      <p class="sub in" id="ps">Waiting for the model...</p>
+      <div><span class="big" id="pv">-</span> <span class="unit">vehicles/hour</span></div>
+      <div style="margin-top:8px"><span class="lv" id="pl">-</span> <span class="sub" id="ph"></span></div>
+      <h2 style="margin-top:18px">Prediction log</h2>
+      <div class="sc"><table id="log"><tr><th>When</th><th>Scenario</th><th>Vehicles/h</th><th>Level</th></tr></table></div>
+    </div>
+
+    <div class="card c8">
+      <h2>24-hour forecast for the chosen date <span class="tag">Live</span></h2>
+      <p class="sub in" id="ds"></p>
+      <div id="c_day" class="pl"></div>
+      <div class="note">Dotted lines mark the limits between Low, Medium and High congestion.</div>
+    </div>
+
+    <div class="card c12">
+      <h2>Peak-period heatmap <span class="tag">Live</span> <select id="mo" style="width:auto;margin-left:6px" aria-label="Month"></select></h2>
+      <p class="sub in">Every cell is a model prediction for the weather above, in the chosen month. Public holidays are skipped.</p>
+      <div id="c_heat" class="pl"></div>
+    </div>
+  </div>
+
+  <h2 class="grp">How the data looks and how well the model performs</h2>
+  <div class="grid">
+    <div class="card c6">
+      <h2>Traffic by hour <span class="tag s">Training data</span></h2>
+      <div id="c_hour" class="pl"></div>
+    </div>
+    <div class="card c6">
+      <h2>Congestion levels <span class="tag s">Training data</span></h2>
+      <p class="sub in" id="dsub"></p>
+      <div id="c_dist" class="pl"></div>
+    </div>
+
+    <div class="card c12">
+      <h2>Model evaluation <span class="tag s">Test years</span></h2>
+      <p class="sub in" id="msub"></p>
+      <div class="sc"><table id="mt"></table></div>
+      <div class="note">MAE is the average error in vehicles per hour. R-squared closer to 1 is better.</div>
+    </div>
+
+    <div class="card c12">
+      <h2>Actual vs predicted: one unseen week <span class="tag s">Test years</span></h2>
+      <div id="c_week" class="pl"></div>
+    </div>
+
+    <div class="card c6">
+      <h2>Confusion matrix <span class="tag s">Test years</span></h2>
+      <p class="sub in">Actual (rows) vs predicted (columns)</p>
+      <div id="c_cm" class="pl"></div>
+    </div>
+    <div class="card c6">
+      <h2>What drives congestion? <span class="tag s">Test years</span></h2>
+      <p class="sub in">Extra error when a feature is scrambled</p>
+      <div id="c_imp" class="pl"></div>
+    </div>
+
+    <div class="card c12">
+      <h2>Limitations, ethics and recommendations</h2>
+      <ul>
+        <li>One road in Minnesota, USA, not Rwanda. Findings describe this location only, and Rwanda data should replace it if available.</li>
+        <li>Congestion levels are relative to this road's own history, not an official standard. Only two test years, and no incident, event or lag data.</li>
+        <li>Aggregated vehicle counts only, no personal data. The model supports planning and does not replace engineering judgement.</li>
+        <li>Use the heatmap and 24-hour forecast to schedule roadworks and heavy movements outside High-congestion hours, and to target signal timing at the peaks.</li>
+      </ul>
+      <a class="link" href="index.html#limits">Read the full version on the overview page</a>
+    </div>
+  </div>
+</main>
+
+<footer class="wrap">Educational decision-support exercise by Group C. Predictions come from the Gradient Boosting model served by app.py.</footer>
+
+<script>
+const $=i=>document.getElementById(i),S=getComputedStyle(document.documentElement),c=n=>S.getPropertyValue(n).trim(),
+LV=['Low','Medium','High'],hrs=[...Array(24).keys()],days=['Mon','Tue','Wed','Thu','Fri','Sat','Sun'];
+const api=(p,b)=>fetch(p,{method:b?'POST':'GET',headers:{'Content-Type':'application/json'},body:b?JSON.stringify(b):undefined}).then(async r=>{const j=await r.json();if(!r.ok)throw new Error(j.error||r.status);return j});
+const lc=()=>({Low:c('--low'),Medium:c('--med'),High:c('--hi')}),
+ax=t=>({title:t,gridcolor:c('--line'),zerolinecolor:c('--line')}),cfg={responsive:true,displayModeBar:false};
+const lay=(o={})=>Object.assign({paper_bgcolor:'rgba(0,0,0,0)',plot_bgcolor:'rgba(0,0,0,0)',font:{color:c('--fg'),size:12},margin:{t:8,r:10,b:42,l:52},legend:{orientation:'h',y:-.25}},o);
+let M;
+const body=()=>({date:$('dt').value,hour:+$('hr').value,weather:$('wx').value,temp_c:+$('tc').value,clouds:+$('cl').value,rain:+$('rn').value,snow:+$('sn').value,month:+$('mo').value});
+
+async function run(){
+  const b=body();$('hv').textContent=b.hour+':00';
+  try{
+    const [p,d]=await Promise.all([api('/api/predict',b),api('/api/day',b)]);
+    $('pv').textContent=p.volume.toLocaleString();
+    $('pl').textContent=p.level+' congestion';$('pl').style.background=lc()[p.level];
+    $('ph').textContent=p.holiday?'US public holiday':'';
+    $('ps').textContent=`${b.date} at ${b.hour}:00, ${b.weather}, ${b.temp_c} C`;
+    const row=`<tr><td>${new Date().toLocaleTimeString()}</td><td>${b.date} ${b.hour}:00, ${b.weather}</td><td>${p.volume.toLocaleString()}</td><td>${p.level}</td></tr>`,t=$('log');
+    t.insertAdjacentHTML('beforeend',row);while(t.rows.length>9)t.deleteRow(1);
+    const hi=d.levels.map((l,i)=>l=='High'?i+':00':null).filter(Boolean);
+    $('ds').textContent=(hi.length?'High-congestion hours: '+hi.join(', '):'No High-congestion hours predicted')+(d.holiday?'. This date is a public holiday.':'');
+    Plotly.react('c_day',[{x:hrs,y:d.volumes,type:'bar',marker:{color:d.levels.map(l=>lc()[l])},hovertemplate:'%{x}:00: %{y} veh/h<extra></extra>'}],
+      lay({xaxis:ax('Hour of day'),yaxis:ax('Vehicles/hour'),shapes:[M.p40,M.p80].map(v=>({type:'line',xref:'paper',x0:0,x1:1,y0:v,y1:v,line:{color:c('--mut'),dash:'dot',width:1}}))}),cfg);
+    heat();
+  }catch(e){$('ds').textContent='Error: '+e.message}
+}
+
+async function heat(){
+  try{
+    const h=await api('/api/heatmap',body());
+    Plotly.react('c_heat',[{z:h.z,x:hrs,y:days,type:'heatmap',colorscale:[[0,c('--low')],[.5,c('--med')],[1,c('--hi')]],colorbar:{title:'veh/h'},hovertemplate:'%{y} %{x}:00: %{z} veh/h<extra></extra>'}],
+      lay({xaxis:ax('Hour of day'),yaxis:Object.assign(ax(''),{autorange:'reversed'}),margin:{t:8,r:10,b:42,l:46}}),cfg);
+  }catch(e){}
+}
+
+function stat(){
+  const L=M.models;
+  $('dsub').textContent=`Low <= ${Math.round(M.p40).toLocaleString()}, Medium <= ${Math.round(M.p80).toLocaleString()}, High above (vehicles/hour)`;
+  $('msub').textContent=`Trained on 2012-2016 (${M.ntr.toLocaleString()} h), tested on 2017-2018 (${M.nte.toLocaleString()} h). Served model: ${M.best}.`;
+  $('mt').innerHTML='<tr><th>Model</th><th>MAE</th><th>R-squared</th><th>Level accuracy</th><th>Macro F1</th></tr>'+
+    L.map(m=>`<tr><td>${m.model}${m.model==M.best?' (served)':''}</td><td>${m.MAE}</td><td>${m.R2.toFixed(3)}</td><td>${(m.accuracy*100).toFixed(1)}%</td><td>${m.macroF1.toFixed(3)}</td></tr>`).join('');
+  Plotly.react('c_hour',[
+    {x:hrs,y:M.hour.wd,name:'Weekday',mode:'lines',line:{color:c('--acc'),width:3}},
+    {x:hrs,y:M.hour.we,name:'Weekend',mode:'lines',line:{color:c('--med'),width:3}}],
+    lay({xaxis:ax('Hour of day'),yaxis:ax('Avg vehicles/hour')}),cfg);
+  Plotly.react('c_dist',[{x:LV,y:M.dist,type:'bar',marker:{color:LV.map(l=>lc()[l])}}],lay({xaxis:ax(''),yaxis:ax('Hours')}),cfg);
+  Plotly.react('c_week',[
+    {x:M.week.x,y:M.week.a,name:'Actual',mode:'lines',line:{color:c('--fg'),width:2}},
+    {x:M.week.x,y:M.week.p,name:'Predicted',mode:'lines',line:{color:c('--acc'),width:2,dash:'dot'}}],
+    lay({xaxis:ax(''),yaxis:ax('Vehicles/hour')}),cfg);
+  Plotly.react('c_cm',[{z:M.cm,x:LV,y:LV,type:'heatmap',colorscale:[[0,'#ffffff'],[1,c('--acc')]],showscale:false,text:M.cm.map(r=>r.map(v=>v.toLocaleString())),texttemplate:'%{text}'}],
+    lay({xaxis:ax('Predicted'),yaxis:Object.assign(ax('Actual'),{autorange:'reversed'})}),cfg);
+  Plotly.react('c_imp',[{y:M.imp.n,x:M.imp.v,type:'bar',orientation:'h',marker:{color:c('--acc')}}],
+    lay({xaxis:ax('Extra error (veh/h)'),yaxis:Object.assign(ax(''),{autorange:'reversed'}),margin:{t:8,r:10,b:42,l:150}}),cfg);
+}
+
+(async()=>{
+  try{
+    M=await api('/api/meta');
+    $('st').textContent='Model online';$('st').className='st on';
+    $('mi').textContent=`Model: ${M.best}, ${M.n.toLocaleString()} clean records.`;
+    $('wx').innerHTML=M.weather.map(w=>`<option>${w}</option>`).join('');
+    $('mo').innerHTML=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'].map((m,i)=>`<option value="${i+1}"${i==5?' selected':''}>${m}</option>`).join('');
+    const t=new Date();$('dt').value=t.toISOString().slice(0,10);
+    const pre={Clear:[10,10,0,0],Clouds:[10,80,0,0],Rain:[10,90,1,0],Snow:[-5,90,0,.3]};
+    $('wx').onchange=()=>{const p=pre[$('wx').value];if(p){$('tc').value=p[0];$('cl').value=p[1];$('rn').value=p[2];$('sn').value=p[3]}run()};
+    ['dt','hr','tc','cl','rn','sn'].forEach(i=>$(i).oninput=run);
+    $('mo').onchange=heat;
+    stat();run();
+  }catch(e){$('st').textContent='Model offline: '+e.message;$('st').className='st off'}
+})();
+</script>
+</body>
+</html>

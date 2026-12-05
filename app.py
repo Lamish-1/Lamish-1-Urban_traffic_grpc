@@ -2,6 +2,7 @@
 import os, json, joblib, numpy as np, pandas as pd
 from flask import Flask, request, jsonify, send_from_directory
 from model_core import features, level, train, LEVELS, HOL, WX
+
 B = os.path.dirname(os.path.abspath(__file__)); MP, JP, CSV = (os.path.join(B, "model.joblib"), os.path.join(B, "meta.json"), os.path.join(B, "data", "urban_traffic_interstate_eda.csv"))
 try: MODEL, META = joblib.load(MP), json.load(open(JP))
 except Exception:                       # missing or incompatible model file -> retrain (takes ~1 minute)
@@ -21,7 +22,10 @@ def params(j):
 def out(v): return dict(volume=int(v), level=LEVELS[level(v, META)])
 
 @app.get("/")
-def home(): return send_from_directory(app.static_folder, "index.html")
+@app.get("/index.html")
+def home(): return send_from_directory(app.static_folder, "index.html")          # landing page
+@app.get("/dashboard.html")
+def dashboard(): return send_from_directory(app.static_folder, "dashboard.html")   # interactive dashboard
 @app.get("/api/meta")
 def meta(): return jsonify(META)
 
@@ -53,4 +57,4 @@ def heatmap():
     except Exception as e: return jsonify(error=str(e)), 400
 
 if __name__ == "__main__":
-    print("Open http://127.0.0.1:5000"); app.run(host="127.0.0.1", port=5000, debug=False)
+    print("Open http://127.0.0.1:5000  (dashboard at /dashboard)"); app.run(host="127.0.0.1", port=5000, debug=False)
