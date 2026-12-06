@@ -108,7 +108,7 @@ footer{padding:36px 0 44px;color:var(--mut);font-size:14px}
     <div class="hero-grid" id="top">
       <div>
         <h1>See where traffic will jam before it does.</h1>
-        <p class="lead">The Urban Traffic Congestion System predicts hourly vehicle volume on Interstate 94 in Minneapolis-Saint Paul, then labels every hour as Low, Medium or High congestion so planners can act on it.</p>
+        <p class="lead">The Urban Traffic Congestion System predicts hourly vehicle volume on <span id="roadname">Interstate 94 in Minneapolis-Saint Paul</span>, then labels every hour as Low, Medium or High congestion so planners can act on it.</p>
         <div class="cta-row">
           <a class="btn" href="dashboard.html">Open the dashboard
             <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 10h12M11 5l5 5-5 5"/></svg>
@@ -142,12 +142,12 @@ footer{padding:36px 0 44px;color:var(--mut);font-size:14px}
       <div><h3>Classify congestion</h3><p>Turns each estimate into Low, Medium or High, based on this road's own history.</p></div>
       <div><h3>Forecast a full day</h3><p>Shows all 24 hours of a chosen date, with the High-congestion hours called out.</p></div>
       <div><h3>Find the peaks</h3><p>A month-long heatmap of weekdays against hours shows when the road is under most pressure.</p></div>
+      <div><h3>Bring your own data</h3><p>Upload a CSV from any road and the model retrains on it. Rwandan public holidays and Umuganda are supported.</p></div>
     </div>
     <div class="facts">
-      <div class="fact"><small>Road</small><strong>Interstate 94, Minnesota</strong></div>
-      <div class="fact"><small>Data</small><strong>UCI Metro Interstate Traffic Volume</strong></div>
+      <div class="fact"><small>Dataset</small><strong id="dname">I-94, Minneapolis-Saint Paul (UCI Metro Interstate Traffic Volume)</strong></div>
       <div class="fact"><small>Model</small><strong id="mname">Gradient Boosting</strong></div>
-      <div class="fact"><small>Training and testing</small><strong>Trained 2012-2016, tested 2017-2018</strong></div>
+      <div class="fact"><small>Training and testing</small><strong id="dsplit">Trained 2012-2016, tested 2017-2018</strong></div>
     </div>
   </section>
 
@@ -158,7 +158,7 @@ footer{padding:36px 0 44px;color:var(--mut);font-size:14px}
       <div class="col" style="--c:var(--hi)" id="limitsbox">
         <h3>Limitations</h3>
         <ul>
-          <li>One road in Minnesota, USA, not Rwanda. <span>Findings describe this location only. Replace the data with Rwanda data if it becomes available.</span></li>
+          <li id="lim1">One road in Minnesota, USA, not Rwanda. <span>Findings describe this location only. Replace the data with Rwanda data if it becomes available.</span></li>
           <li>Congestion levels are relative. <span>They are based on this road's own history, not an official standard.</span></li>
           <li>Only two test years. <span>Accuracy on other years or conditions is not proven.</span></li>
           <li>No incident, event or lag data. <span>Crashes, concerts and the previous hour's traffic are not used.</span></li>
@@ -257,6 +257,9 @@ footer{padding:36px 0 44px;color:var(--mut);font-size:14px}
     s.className='status on';
     t.textContent='Model online'+(m.n?' - '+Number(m.n).toLocaleString()+' clean records':'');
     if(m.best)document.getElementById('mname').textContent=m.best;
+    if(m.name){document.getElementById('dname').textContent=m.name;if(m.name.indexOf('I-94')!==0)document.getElementById('roadname').textContent=m.name}
+    if(m.split)document.getElementById('dsplit').textContent=m.split;
+    if(m.note){var l=document.getElementById('lim1'),sp=document.createElement('span');l.textContent='Data scope. ';sp.textContent=m.note;l.appendChild(sp)}
   }).catch(function(){t.textContent='Model offline - start app.py to use the dashboard'});
 })();
 </script>

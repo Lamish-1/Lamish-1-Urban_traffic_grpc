@@ -70,6 +70,8 @@ ul{margin:8px 0 0;padding-left:20px}
 li{margin:0 0 6px}
 .link{display:inline-block;margin-top:8px;font-weight:700;color:var(--acc);text-decoration:none}
 .link:hover{text-decoration:underline}
+.btn{background:var(--acc);color:#fff;border:0;border-radius:8px;padding:9px 16px;font:inherit;font-weight:700;cursor:pointer}.btn:disabled{opacity:.6;cursor:wait}.btn.ghost{background:#fff;color:var(--fg);border:1px solid var(--line)}
+.row{display:flex;gap:12px;flex-wrap:wrap;align-items:center;margin-top:14px}
 footer{padding:26px 0 40px;color:var(--mut);font-size:13px}
 </style>
 </head>
@@ -88,7 +90,24 @@ footer{padding:26px 0 40px;color:var(--mut);font-size:13px}
 <main class="wrap">
   <div class="title">
     <h1>Traffic congestion dashboard</h1>
-    <p class="sub">Interstate 94, Minneapolis-Saint Paul. Data: UCI Metro Interstate Traffic Volume. <span id="mi"></span></p>
+    <p class="sub"><span id="dn">Interstate 94, Minneapolis-Saint Paul (UCI Metro Interstate Traffic Volume)</span>. <span id="mi"></span></p>
+  </div>
+
+  <h2 class="grp">Your data</h2>
+  <div class="grid">
+    <div class="card c12">
+      <h2>Dataset <span class="tag">Live</span></h2>
+      <p class="sub in" id="dnote"></p>
+      <div class="ctl">
+        <label>CSV file<input id="uf" type="file" accept=".csv"></label>
+        <label>Dataset name<input id="un" type="text" maxlength="80" placeholder="e.g. Kigali KG 7 Ave"></label>
+        <label>Holidays<select id="uc"><option value="none">None</option><option value="rw">Rwanda (and Umuganda)</option><option value="us">United States</option></select></label>
+        <label>Temperature unit<select id="ut"><option value="C">Celsius</option><option value="K">Kelvin</option></select></label>
+      </div>
+      <div class="row"><button id="ub" class="btn" type="button">Upload and retrain</button><button id="ur" class="btn ghost" type="button">Restore the I-94 data</button><a class="link" style="margin:0" href="/api/template">Download CSV template</a></div>
+      <div class="note" id="um" role="status">Required columns: date_time and traffic_volume. Optional: temp, rain_1h, snow_1h, clouds_all, weather_main. At least 500 rows.</div>
+      <ul id="ulog"></ul>
+    </div>
   </div>
 
   <h2 class="grp">Try a scenario</h2>
@@ -168,7 +187,7 @@ footer{padding:26px 0 40px;color:var(--mut);font-size:13px}
     <div class="card c12">
       <h2>Limitations, ethics and recommendations</h2>
       <ul>
-        <li>One road in Minnesota, USA, not Rwanda. Findings describe this location only, and Rwanda data should replace it if available.</li>
+        <li id="lim1">One road in Minnesota, USA, not Rwanda. Findings describe this location only, and Rwanda data should replace it if available.</li>
         <li>Congestion levels are relative to this road's own history, not an official standard. Only two test years, and no incident, event or lag data.</li>
         <li>Aggregated vehicle counts only, no personal data. The model supports planning and does not replace engineering judgement.</li>
         <li>Use the heatmap and 24-hour forecast to schedule roadworks and heavy movements outside High-congestion hours, and to target signal timing at the peaks.</li>
@@ -196,13 +215,14 @@ async function run(){
     const [p,d]=await Promise.all([api('/api/predict',b),api('/api/day',b)]);
     $('pv').textContent=p.volume.toLocaleString();
     $('pl').textContent=p.level+' congestion';$('pl').style.background=lc()[p.level];
-    $('ph').textContent=p.holiday?'US public holiday':'';
+    $('ph').textContent=(p.holiday?'Public holiday':(p.umuganda?'Umuganda (last Saturday)':''))+(p.covered===false?' · no training data for this hour, treat as unreliable':'');
     $('ps').textContent=`${b.date} at ${b.hour}:00, ${b.weather}, ${b.temp_c} C`;
-    const row=`<tr><td>${new Date().toLocaleTimeString()}</td><td>${b.date} ${b.hour}:00, ${b.weather}</td><td>${p.volume.toLocaleString()}</td><td>${p.level}</td></tr>`,t=$('log');
-    t.insertAdjacentHTML('beforeend',row);while(t.rows.length>9)t.deleteRow(1);
+    const t=$('log'),tr=t.insertRow(-1);
+    [new Date().toLocaleTimeString(),`${b.date} ${b.hour}:00, ${b.weather}`,p.volume.toLocaleString(),p.level].forEach(v=>{tr.insertCell(-1).textContent=v});
+    while(t.rows.length>9)t.deleteRow(1);
     const hi=d.levels.map((l,i)=>l=='High'?i+':00':null).filter(Boolean);
-    $('ds').textContent=(hi.length?'High-congestion hours: '+hi.join(', '):'No High-congestion hours predicted')+(d.holiday?'. This date is a public holiday.':'');
-    Plotly.react('c_day',[{x:hrs,y:d.volumes,type:'bar',marker:{color:d.levels.map(l=>lc()[l])},hovertemplate:'%{x}:00: %{y} veh/h<extra></extra>'}],
+    $('ds').textContent=(hi.length?'High-congestion hours: '+hi.join(', '):'No High-congestion hours predicted')+(d.holiday?'. This date is a public holiday.':'')+((d.uncovered||[]).length?' Grey bars: no training data for those hours.':'');
+    Plotly.react('c_day',[{x:hrs,y:d.volumes,type:'bar',marker:{color:d.levels.map((l,i)=>(d.uncovered||[]).includes(i)?c('--line'):lc()[l])},hovertemplate:'%{x}:00: %{y} veh/h<extra></extra>'}],
       lay({xaxis:ax('Hour of day'),yaxis:ax('Vehicles/hour'),shapes:[M.p40,M.p80].map(v=>({type:'line',xref:'paper',x0:0,x1:1,y0:v,y1:v,line:{color:c('--mut'),dash:'dot',width:1}}))}),cfg);
     heat();
   }catch(e){$('ds').textContent='Error: '+e.message}
@@ -219,7 +239,7 @@ async function heat(){
 function stat(){
   const L=M.models;
   $('dsub').textContent=`Low <= ${Math.round(M.p40).toLocaleString()}, Medium <= ${Math.round(M.p80).toLocaleString()}, High above (vehicles/hour)`;
-  $('msub').textContent=`Trained on 2012-2016 (${M.ntr.toLocaleString()} h), tested on 2017-2018 (${M.nte.toLocaleString()} h). Served model: ${M.best}.`;
+  $('msub').textContent=`${M.split} Served model: ${M.best}.`;
   $('mt').innerHTML='<tr><th>Model</th><th>MAE</th><th>R-squared</th><th>Level accuracy</th><th>Macro F1</th></tr>'+
     L.map(m=>`<tr><td>${m.model}${m.model==M.best?' (served)':''}</td><td>${m.MAE}</td><td>${m.R2.toFixed(3)}</td><td>${(m.accuracy*100).toFixed(1)}%</td><td>${m.macroF1.toFixed(3)}</td></tr>`).join('');
   Plotly.react('c_hour',[
@@ -237,19 +257,41 @@ function stat(){
     lay({xaxis:ax('Extra error (veh/h)'),yaxis:Object.assign(ax(''),{autorange:'reversed'}),margin:{t:8,r:10,b:42,l:150}}),cfg);
 }
 
+const mk=(tag,txt)=>{const e=document.createElement(tag);e.textContent=txt;return e};
+function fill(){const prev=$('wx').value;
+  $('wx').replaceChildren(...M.weather.map(w=>mk('option',w)));if(M.weather.includes(prev))$('wx').value=prev;
+  $('dn').textContent=M.name;$('mi').textContent=`Model: ${M.best}, ${M.n.toLocaleString()} clean records.`;
+  $('dnote').textContent=M.note||'';$('lim1').textContent=M.note||'';
+  $('ulog').replaceChildren(...(M.cleaning||[]).map(t=>mk('li',t)));}
+async function reload(){M=await api('/api/meta');fill();stat();run();}
+async function upload(){
+  const f=$('uf').files[0];if(!f){$('um').textContent='Choose a CSV file first.';return}
+  const fd=new FormData();fd.append('file',f);fd.append('name',$('un').value);fd.append('country',$('uc').value);fd.append('temp_unit',$('ut').value);
+  $('ub').disabled=true;$('um').textContent='Uploading...';
+  try{
+    const r=await fetch('/api/upload',{method:'POST',body:fd}),j=await r.json();if(!r.ok)throw new Error(j.error||r.status);
+    $('um').textContent='Training on your data...';
+    for(let i=0;i<160;i++){
+      await new Promise(z=>setTimeout(z,1500));const s=await api('/api/status');
+      if(s.state=='error')throw new Error(s.message);
+      if(s.state=='idle'){await reload();$('um').textContent='Done. Every card now uses your data.';break}
+    }
+  }catch(e){$('um').textContent='Error: '+e.message}
+  $('ub').disabled=false;
+}
+
 (async()=>{
   try{
     M=await api('/api/meta');
     $('st').textContent='Model online';$('st').className='st on';
-    $('mi').textContent=`Model: ${M.best}, ${M.n.toLocaleString()} clean records.`;
-    $('wx').innerHTML=M.weather.map(w=>`<option>${w}</option>`).join('');
     $('mo').innerHTML=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'].map((m,i)=>`<option value="${i+1}"${i==5?' selected':''}>${m}</option>`).join('');
     const t=new Date();$('dt').value=t.toISOString().slice(0,10);
     const pre={Clear:[10,10,0,0],Clouds:[10,80,0,0],Rain:[10,90,1,0],Snow:[-5,90,0,.3]};
     $('wx').onchange=()=>{const p=pre[$('wx').value];if(p){$('tc').value=p[0];$('cl').value=p[1];$('rn').value=p[2];$('sn').value=p[3]}run()};
     ['dt','hr','tc','cl','rn','sn'].forEach(i=>$(i).oninput=run);
-    $('mo').onchange=heat;
-    stat();run();
+    $('mo').onchange=heat;$('ub').onclick=upload;
+    $('ur').onclick=async()=>{try{await api('/api/reset',{});await reload();$('um').textContent='Restored the I-94 model.'}catch(e){$('um').textContent='Error: '+e.message}};
+    fill();stat();run();
   }catch(e){$('st').textContent='Model offline: '+e.message;$('st').className='st off'}
 })();
 </script>
